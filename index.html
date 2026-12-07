@@ -263,7 +263,7 @@
           <div class="font-bold text-sm">POS GIRO CASH</div>
         </div>
         <nav class="p-2 space-y-1 text-sm" aria-label="Menu dashboard">
-          <button type="button" onclick="navigateMenu('home')" class="w-full text-left px-3 py-2 rounded hover:bg-slate-800 transition">
+          <button id="home-menu-button" type="button" onclick="navigateMenu('home')" class="w-full text-left px-3 py-2 rounded hover:bg-slate-800 transition">
             <i class="fa-solid fa-house w-5 mr-1"></i> Ringkasan
           </button>
           <button id="failed-entry-menu-button" type="button" onclick="navigateMenu('failed-entry')" class="hidden w-full text-left px-3 py-2 rounded hover:bg-slate-800 transition">
@@ -283,13 +283,13 @@
             <button id="office-report-menu-button" type="button" onclick="navigateMenu('office')" class="w-full text-left px-3 py-2 rounded text-xs hover:bg-slate-800 transition">
               <i class="fa-regular fa-circle w-4 mr-1"></i> Alokasi Realisasi Kantor
             </button>
-            <button type="button" onclick="navigateMenu('region')" class="w-full text-left px-3 py-2 rounded text-xs hover:bg-slate-800 transition">
+            <button id="region-report-menu-button" type="button" onclick="navigateMenu('region')" class="w-full text-left px-3 py-2 rounded text-xs hover:bg-slate-800 transition">
               <i class="fa-regular fa-circle w-4 mr-1"></i> Alokasi Realisasi Wilayah
             </button>
-            <button type="button" onclick="navigateMenu('daily')" class="w-full text-left px-3 py-2 rounded text-xs hover:bg-slate-800 transition">
+            <button id="daily-report-menu-button" type="button" onclick="navigateMenu('daily')" class="w-full text-left px-3 py-2 rounded text-xs hover:bg-slate-800 transition">
               <i class="fa-regular fa-circle w-4 mr-1"></i> Realisasi Harian
             </button>
-            <button type="button" onclick="navigateMenu('failed')" class="w-full text-left px-3 py-2 rounded text-xs hover:bg-slate-800 transition">
+            <button id="failed-report-menu-button" type="button" onclick="navigateMenu('failed')" class="w-full text-left px-3 py-2 rounded text-xs hover:bg-slate-800 transition">
               <i class="fa-regular fa-circle w-4 mr-1"></i> Laporan Gagal Bayar
             </button>
           </div>
@@ -508,16 +508,10 @@
     }
 
     function updateProgramHeader() {
-      const perusahaan = allData.length > 0 ? allData[0].NAMA_PERUSAHAAN : '-';
-      const normalizedProgram = currentProgram.trim();
-      const normalizedCompany = String(perusahaan || '').trim();
-      const companySuffix = ` ${normalizedCompany}`;
-      const programTitle = normalizedCompany
-        && normalizedProgram.toLowerCase().endsWith(companySuffix.toLowerCase())
-        ? normalizedProgram.slice(0, -companySuffix.length).trim()
-        : normalizedProgram;
-      document.getElementById('dash-program-title').innerText = programTitle || normalizedProgram;
-      document.getElementById('dash-perusahaan-title').innerText = perusahaan;
+      const program = allData.length > 0 ? allData[0].NAMA_PROGRAM : currentProgram;
+      const perusahaan = allData.length > 0 ? allData[0].NAMA_PERUSAHAAN : '';
+      document.getElementById('dash-program-title').innerText = String(program || currentProgram).trim();
+      document.getElementById('dash-perusahaan-title').innerText = String(perusahaan || '-').trim();
       document.getElementById('dash-user-info').innerText = `${currentUser.nama_petugas || currentUser.username} (${currentUser.role})`;
     }
 
@@ -585,7 +579,10 @@
         updateStats();
         renderTable(true);
         setDatabaseConnectionStatus('connected');
-        navigateMenu('home');
+        const landingPage = String(currentUser && currentUser.role || '').trim().toLowerCase() === 'petugas'
+          ? 'daily'
+          : 'home';
+        navigateMenu(landingPage);
 
         document.getElementById('view-program').classList.add('hidden');
         document.getElementById('view-dashboard').classList.remove('hidden');
@@ -996,7 +993,7 @@
     // Export CSV
     function exportCSV() {
       if (filteredData.length === 0) return alert("Tidak ada data untuk diexport.");
-      const headers = ['NIK','NAMA','ALAMAT_DTKS','NMDESA_DTKS','NMKEC_DTKS','KODE_DANOM','NO_VOUCHER','NOMINAL','NAMA_PROGRAM','TGL_BAYAR','STATUS_BAYAR','LOKASI_BAYAR'];
+      const headers = ['NIK','NAMA','ALAMAT_DTKS','NMDESA_DTKS','NMKEC_DTKS','KODE_DANOM','NO_VOUCHER','NOMINAL','NAMA_PROGRAM','TGL_BAYAR','STATUS_BAYAR','LOKASI_BAYAR','KPM_FOTO','KTP_FOTO'];
       const csvRows = [headers.join(',')];
       
       filteredData.forEach(r => {
@@ -1017,19 +1014,24 @@
 
     function setReportAccess() {
       const role = String(currentUser && currentUser.role || '').trim().toLowerCase();
+      const isPetugas = role === 'petugas';
       const canViewReports = currentUser && REPORT_ROLES.has(role);
       const canManageUsers = role === 'super_user';
       const canEnterFailedPayment = FAILED_ENTRY_ROLES.has(role);
       const canResetPaymentData = role === 'super_user';
       const perusahaanInstansi = String(currentUser && currentUser.perusahaan_instansi || '').trim().toLowerCase();
       const canViewOfficeReport = canViewReports && (perusahaanInstansi === 'pos' || perusahaanInstansi.startsWith('pos '));
+      document.getElementById('home-menu-button').classList.toggle('hidden', isPetugas);
       document.getElementById('report-menu-toggle').classList.toggle('hidden', !canViewReports);
-      document.getElementById('report-nav-group').classList.toggle('hidden', !canViewReports);
+      document.getElementById('report-nav-group').classList.toggle('hidden', !canViewReports && !isPetugas);
       document.getElementById('office-report-menu-button').classList.toggle('hidden', !canViewOfficeReport);
+      document.getElementById('region-report-menu-button').classList.toggle('hidden', isPetugas);
+      document.getElementById('daily-report-menu-button').classList.toggle('hidden', !canViewReports && !isPetugas);
+      document.getElementById('failed-report-menu-button').classList.toggle('hidden', !canViewReports);
       document.getElementById('failed-entry-menu-button').classList.toggle('hidden', !canEnterFailedPayment);
       document.getElementById('data-reset-menu-button').classList.toggle('hidden', !canResetPaymentData);
       document.getElementById('user-management-menu-button').classList.toggle('hidden', !canManageUsers);
-      navigateMenu('home');
+      navigateMenu(isPetugas ? 'daily' : 'home');
     }
 
     function toggleReportMenu() {
@@ -1693,9 +1695,18 @@
         });
     }
 
+    function isCurrentPetugasPayment(row) {
+      if (String(currentUser && currentUser.role || '').trim().toLowerCase() !== 'petugas') return true;
+      const officerName = String(currentUser.nama_petugas || currentUser.username || '')
+        .trim().replace(/\s+/g, ' ').toLowerCase();
+      const paymentOfficer = String(row.PETUGAS_BAYAR || '')
+        .trim().replace(/\s+/g, ' ').toLowerCase();
+      return Boolean(officerName) && paymentOfficer === officerName;
+    }
+
     function renderDailyRealization() {
       const content = document.getElementById('report-page-content');
-      const paidRows = allData.filter(isPaid);
+      const paidRows = allData.filter(row => isPaid(row) && isCurrentPetugasPayment(row));
       dailyRealizationPage = 1;
       content.innerHTML = `
         <section class="mb-4 rounded-lg bg-white p-4 shadow">
@@ -1755,7 +1766,7 @@
       }
 
       const rows = allData.filter(row => {
-        if (!isPaid(row)) return false;
+        if (!isPaid(row) || !isCurrentPetugasPayment(row)) return false;
         const paymentDate = getPaymentDateKey(row.TGL_BAYAR);
         if ((startDate || endDate) && !paymentDate) return false;
         if (startDate && paymentDate < startDate) return false;
@@ -2241,9 +2252,13 @@
     function navigateMenu(page) {
       const home = document.getElementById('dashboard-home');
       const report = document.getElementById('report-page');
+      const role = String(currentUser && currentUser.role || '').trim().toLowerCase();
 
+      if (role === 'petugas' && page !== 'daily') {
+        alert('Role petugas hanya dapat mengakses menu Realisasi Harian.');
+        return;
+      }
       if (page === 'data-reset') {
-        const role = String(currentUser && currentUser.role || '').trim().toLowerCase();
         if (role !== 'super_user') {
           alert('Hanya role super_user yang dapat menghapus data pembayaran.');
           return;
@@ -2260,7 +2275,6 @@
       }
 
       if (page === 'failed-entry') {
-        const role = String(currentUser && currentUser.role || '').trim().toLowerCase();
         if (!FAILED_ENTRY_ROLES.has(role)) {
           alert('Role Anda tidak memiliki akses ke menu Entri Gagal Bayar.');
           return;
@@ -2293,8 +2307,7 @@
         return;
       }
 
-      const role = String(currentUser && currentUser.role || '').trim().toLowerCase();
-      if (page !== 'home' && (!currentUser || !REPORT_ROLES.has(role))) {
+      if (page !== 'home' && role !== 'petugas' && (!currentUser || !REPORT_ROLES.has(role))) {
         alert('Role Anda tidak memiliki akses ke menu laporan.');
         return;
       }
